@@ -1,0 +1,27 @@
+# Benchmark 4: low-and-slow adversarial traffic that evades the IDS —
+# measures false-negative accounting (recall should be ~0).
+scenario:
+  name: b4-evasion-false-negatives
+  seed: 1004
+  duration_ticks: 200
+  topology:
+    kind: star
+  devices:
+    - type: temp-sensor
+      count: 2
+      config: { interval: 1 }
+    - type: smart-actuator
+      count: 1
+  ai_modules:
+    - name: autoencoder-ids
+      kind: anomaly
+      config: { window: 5, warmup: 80, threshold_k: 4.0 }
+  attacks:
+    - name: evasion-input
+      category: adversarial_ml
+      start_tick: 120
+      duration: 50
+      targets: [smart-actuator]
+      params: { rate: 1, period: 5 }
+  metrics: [detection_recall, ground_truth_labels, detections]
+  export: { formats: [json], path: ./results }

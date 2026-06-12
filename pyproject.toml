@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "hypothesis>=6.100"]
+parquet = ["pyarrow>=15"]
 
 [project.scripts]
 sandbox = "secsandbox.cli.main:app"
@@ -55,6 +56,9 @@ topology-scan = "secsandbox.attacks.reference:TopologyScan"
 
 [project.entry-points."secsandbox.policy"]
 default = "secsandbox.policy.reference:ReferencePolicyEngine"
+
+[project.entry-points."secsandbox.observers"]
+event-log = "secsandbox.observe.log:EventLogObserver"
 
 [tool.setuptools.packages.find]
 include = ["secsandbox*"]

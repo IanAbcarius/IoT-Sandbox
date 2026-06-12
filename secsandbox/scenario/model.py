@@ -68,6 +68,10 @@ class AttackSpec(BaseModel):
         return v
 
 
+class TrafficSpec(BaseModel):
+    command_rate: float = 0.05   # background command traffic probability/tick
+
+
 class ExportSpec(BaseModel):
     formats: list[str] = Field(default_factory=lambda: ["json"])
     path: str = "./results"
@@ -78,6 +82,7 @@ class Scenario(BaseModel):
     seed: int = 0
     duration_ticks: int
     topology: TopologySpec
+    traffic: TrafficSpec = Field(default_factory=TrafficSpec)
     devices: list[DeviceSpec] = Field(default_factory=list)
     ai_modules: list[AIModuleSpec] = Field(default_factory=list)
     policy: Optional[PolicySpec] = None

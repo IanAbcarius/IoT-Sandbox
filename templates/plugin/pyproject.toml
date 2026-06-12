@@ -1,0 +1,19 @@
+# Skeleton for a third-party IoT-SecSandbox plugin package.
+# Copy this directory, rename things, `pip install -e .`, and your
+# plugins are discoverable by name in scenarios.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secsandbox-myplugins"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["iot-secsandbox"]
+
+[project.entry-points."secsandbox.devices"]
+smart-camera = "secsandbox_myplugins.devices:SmartCamera"
+
+[project.entry-points."secsandbox.attacks"]
+firmware-trojan = "secsandbox_myplugins.attacks:FirmwareTrojan"

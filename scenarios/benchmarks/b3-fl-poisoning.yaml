@@ -1,0 +1,31 @@
+# Benchmark 3: the same federated setup as b2 under model poisoning.
+# Compare model_accuracy here against b2's baseline to quantify damage.
+scenario:
+  name: b3-fl-poisoning
+  seed: 1002
+  duration_ticks: 150
+  topology:
+    kind: hierarchical
+    layout: { gateways: 2, edges: 4 }
+  devices:
+    - type: edge-node
+      count: 4
+  ai_modules:
+    - name: fedavg-coordinator
+      kind: fl
+      role: coordinator
+      config: { train_every: 25 }
+    - name: dp-learner
+      kind: fl
+      role: learner
+      bind: edge-node
+      config: { dp_epsilon: 3.0 }
+  attacks:
+    - name: model-poisoning
+      category: data_poisoning
+      start_tick: 50
+      targets: [edge-node]
+      params: { malicious_fraction: 1.0, boost: 8.0, claimed_samples: 3000 }
+  metrics: [model_accuracy, model_loss, privacy_epsilon_spent,
+            ground_truth_labels]
+  export: { formats: [json], path: ./results }

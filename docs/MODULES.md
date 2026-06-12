@@ -286,3 +286,33 @@ the API, the MCP server, and declarative scenarios — with metrics and audit fo
 free.
 
 *End of MODULES.md*
+
+---
+
+## Implementation notes (v1.0)
+
+All eight modules are implemented. Notable specifics:
+
+- **Devices.** Fail modes are `crash` (no activity), `silent` (no
+  emissions, still receives), and `flaky` (skips ~half its ticks).
+  `edge-node` additionally declares `tamperable_training_data`, paired
+  with the `label-flip` attack.
+- **AI.** The XAI reference module is `attribution-explainer`
+  (per-feature reconstruction-error/deviation attributions) rather than
+  SHAP/Captum wrappers; it exercises the same `explain()` hook. The
+  `dqn-responder` RL module is future work — the ZTA policy engine
+  currently provides the response side.
+- **FL privacy boundary.** Enforced by the bus subscription ACL: a
+  `kind: fl` module receives `telemetry.raw` only from the device named
+  in its `config.device` binding (coordinators have none, so they
+  receive none) — verified by test.
+- **Scoring.** Ground-truth labels emitted after a subject was
+  quarantined count as `mitigated_labels` and leave the recall
+  denominator: a defence that quarantines instantly is not punished for
+  the attack traffic it already blocked.
+- **Scenarios.** `ai_modules[].bind: <device-type>` attaches one module
+  instance per matching device (used for device-bound FL learners);
+  `traffic.command_rate` tunes background command traffic.
+- **Benchmarks.** Canonical scenarios under `scenarios/benchmarks/`
+  with committed baselines in `benchmarks/baselines.json`, compared in
+  CI (`scripts/run_benchmarks.py`).

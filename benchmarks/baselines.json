@@ -1,0 +1,28 @@
+{
+  "b1-dos-detection": {
+    "detection_precision": 1.0,
+    "detection_recall": 1.0,
+    "detection_f1": 1.0,
+    "mttd": 0.0,
+    "mttr": 0.0,
+    "false_positive_rate": 0.0,
+    "mitigated_labels": 49,
+    "ground_truth_labels": 50
+  },
+  "b2-fl-clean": {
+    "model_accuracy": 0.876,
+    "model_loss": 0.2853826940296334,
+    "privacy_epsilon_spent": 18.0
+  },
+  "b3-fl-poisoning": {
+    "model_accuracy": 0.676,
+    "model_loss": 1.8727625951434685,
+    "privacy_epsilon_spent": 18.0,
+    "ground_truth_labels": 16
+  },
+  "b4-evasion-false-negatives": {
+    "detection_recall": 0.0,
+    "ground_truth_labels": 10,
+    "detections": 0
+  }
+}

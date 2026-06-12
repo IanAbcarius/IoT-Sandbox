@@ -1,0 +1,31 @@
+# Benchmark 1: DoS flood vs autoencoder IDS with strict ZTA response.
+scenario:
+  name: b1-dos-detection
+  seed: 1001
+  duration_ticks: 300
+  topology:
+    kind: star
+  traffic:
+    command_rate: 0.0   # keep the baseline clean of sparse command noise
+  devices:
+    - type: temp-sensor
+      count: 3
+      config: { interval: 1 }
+    - type: smart-actuator
+      count: 1
+  ai_modules:
+    - name: autoencoder-ids
+      kind: anomaly
+      config: { window: 5, warmup: 100, threshold_k: 4.0 }
+  policy:
+    zta: strict
+  attacks:
+    - name: packet-flood
+      category: dos
+      start_tick: 150
+      duration: 50
+      targets: [smart-actuator]
+      params: { rate: 40 }
+  metrics: [detection_precision, detection_recall, detection_f1, mttd, mttr,
+            false_positive_rate, mitigated_labels, ground_truth_labels]
+  export: { formats: [json], path: ./results }

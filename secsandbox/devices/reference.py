@@ -21,8 +21,11 @@ class TempSensor(DevicePlugin):
         interval = int(self.config.get("interval", 5))
         if ctx.tick % interval != 0:
             return
-        temp = ctx.state.setdefault("temp", float(self.config.get("base", 20.0)))
-        temp += ctx.rng.gauss(0, 0.2)
+        base = float(self.config.get("base", 20.0))
+        temp = ctx.state.setdefault("temp", base)
+        # Mean-reverting fluctuation: stationary, so long runs stay
+        # within the distribution a detector trained on.
+        temp += 0.1 * (base - temp) + ctx.rng.gauss(0, 0.2)
         ctx.state["temp"] = temp
         reading = {"metric": "temperature", "value": round(temp, 3)}
         ctx.publish("telemetry.raw", reading)
@@ -42,7 +45,8 @@ class HealthWearable(DevicePlugin):
 
     def on_tick(self, ctx: DeviceContext) -> None:
         hr = ctx.state.setdefault("heart_rate", 72.0)
-        hr = min(180.0, max(40.0, hr + ctx.rng.gauss(0, 1.5)))
+        hr += 0.05 * (72.0 - hr) + ctx.rng.gauss(0, 1.5)
+        hr = min(180.0, max(40.0, hr))
         ctx.state["heart_rate"] = hr
         lat = ctx.state.setdefault("lat", 48.0) + ctx.rng.gauss(0, 1e-4)
         lon = ctx.state.setdefault("lon", 11.0) + ctx.rng.gauss(0, 1e-4)
@@ -128,9 +132,9 @@ class EdgeNode(DevicePlugin):
     type_name = "edge-node"
 
     def on_tick(self, ctx: DeviceContext) -> None:
-        load = max(0.0, min(1.0,
-                            ctx.state.get("cpu_load", 0.2)
-                            + ctx.rng.gauss(0, 0.05)))
+        load = ctx.state.get("cpu_load", 0.2)
+        load += 0.1 * (0.2 - load) + ctx.rng.gauss(0, 0.05)
+        load = max(0.0, min(1.0, load))
         ctx.state["cpu_load"] = load
         if ctx.tick % int(self.config.get("interval", 5)) == 0:
             ctx.publish("telemetry.raw", {"metric": "cpu_load",

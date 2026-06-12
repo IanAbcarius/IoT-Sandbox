@@ -578,3 +578,37 @@ iot-secsandbox/
 ---
 
 *End of ARCHITECTURE.md*
+
+---
+
+## 10. Implementation status & deviations (v1.0)
+
+All components above are implemented; the reference implementation
+deviates from the original technology recommendations (§7) in a few
+deliberate, interface-preserving ways:
+
+- **AI stack.** Reference AI modules use scikit-learn + NumPy rather
+  than PyTorch/Opacus/Flower/SHAP: the autoencoder IDS is an MLP
+  regressor, federated learning is a custom FedAvg implementation over
+  the event bus (an option §7 explicitly sanctions), differential
+  privacy is a NumPy Gaussian mechanism with per-round epsilon
+  accounting, and the XAI hook ships as `attribution-explainer`
+  (per-feature reconstruction-error/deviation attributions). Heavier
+  frameworks plug in behind the same `AIModule` interface without core
+  changes.
+- **Engine loop.** The tick loop is synchronous and deterministic (no
+  asyncio/SimPy); the REST layer is async on top of it.
+- **CLI state.** The CLI persists engine state between invocations by
+  pickling to `.secsandbox/`; with `SECSANDBOX_URL` set it instead acts
+  as a thin HTTP client against the REST API.
+- **Result store.** Experiments export JSON/CSV/NDJSON artifacts (plus
+  Parquet with the `parquet` extra) keyed by experiment/seed; no
+  SQLite/DuckDB database is required at this scale.
+- **Metrics.** A small built-in registry provides counters, gauges, and
+  histograms with JSON snapshots and Prometheus exposition-format
+  output (`GET /v1/sandbox/{id}/metrics?format=prometheus`), instead of
+  depending on `prometheus_client`.
+
+Generated references live alongside this document: `CLI.md`, `API.md`
+(+ `openapi.json`), and `MCP.md` (regenerate with
+`python scripts/gen_docs.py`).

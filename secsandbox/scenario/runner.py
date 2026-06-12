@@ -15,6 +15,7 @@ def run_scenario(engine, scenario: Scenario,
     run_seed = scenario.seed if seed is None else seed
     sid = engine.sandbox_up(name=scenario.name, seed=run_seed)["sandbox_id"]
     try:
+        engine.sandboxes[sid].traffic.command_rate = scenario.traffic.command_rate
         engine.net_build(sid, kind=scenario.topology.kind,
                          nodes=scenario.topology.nodes,
                          layout=scenario.topology.layout,
@@ -81,7 +82,7 @@ def run_scenario(engine, scenario: Scenario,
 
         selected = ({k: scores.get(k) for k in scenario.metrics}
                     if scenario.metrics else dict(scores))
-        return {
+        result = {
             "scenario": scenario.name,
             "seed": run_seed,
             "duration_ticks": scenario.duration_ticks,
@@ -90,5 +91,10 @@ def run_scenario(engine, scenario: Scenario,
             "ground_truth_labels": len(labels),
             "events": len(events),
         }
+        if "ndjson" in scenario.export.formats:
+            # Carried to the experiment runner, which writes the
+            # replayable per-run event log artifact.
+            result["_events"] = events
+        return result
     finally:
         engine.sandbox_down(sid)

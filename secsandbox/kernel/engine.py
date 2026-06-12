@@ -55,6 +55,14 @@ class Sandbox:
         self.kernel.add_participant(self.network, priority=PRIO_NETWORK)
         self.kernel.start()
 
+    def attach_observer(self, observer) -> None:
+        """Hook point: subscribe an Observer (custom sink/exporter
+        bridge, e.g. Prometheus/MLflow) to this run's bus."""
+        self._observer_count = getattr(self, "_observer_count", 0) + 1
+        sub_id = f"observer:{observer.name}:{self._observer_count}"
+        for pattern in observer.subscribe():
+            self.kernel.bus.subscribe(sub_id, pattern, observer.on_event)
+
     def status(self) -> dict[str, Any]:
         return {
             "sandbox_id": self.sandbox_id,
@@ -334,6 +342,10 @@ class Engine:
 
     def metrics_get(self, sandbox_id: str) -> dict[str, Any]:
         return self._sandbox(sandbox_id).metrics.snapshot()
+
+    def metrics_text(self, sandbox_id: str) -> str:
+        """Prometheus exposition format for scrape-based dashboards."""
+        return self._sandbox(sandbox_id).metrics.to_prometheus_text()
 
     # -- events -------------------------------------------------------------
 

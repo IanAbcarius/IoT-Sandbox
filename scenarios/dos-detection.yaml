@@ -8,6 +8,8 @@ scenario:
   duration_ticks: 400
   topology:
     kind: star
+  traffic:
+    command_rate: 0.0   # sparse command noise confuses the small-window IDS
   devices:
     - type: temp-sensor
       count: 4

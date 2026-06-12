@@ -271,7 +271,11 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     # -- observability ------------------------------------------------------------------
 
     @app.get(v1 + "/sandbox/{sandbox_id}/metrics", dependencies=dep)
-    async def metrics_get(sandbox_id: str, request: Request):
+    async def metrics_get(sandbox_id: str, request: Request,
+                          format: str = Query("json")):
+        if format == "prometheus":
+            return PlainTextResponse(eng(request).metrics_text(sandbox_id),
+                                     media_type="text/plain; version=0.0.4")
         return eng(request).metrics_get(sandbox_id)
 
     @app.get(v1 + "/sandbox/{sandbox_id}/events", dependencies=dep)

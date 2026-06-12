@@ -7,7 +7,8 @@ import statistics
 from pathlib import Path
 from typing import Any
 
-from secsandbox.observe.export import write_csv, write_json
+from secsandbox.observe.export import (write_csv, write_json, write_ndjson,
+                                       write_parquet)
 from secsandbox.scenario.model import Scenario
 from secsandbox.scenario.runner import run_scenario
 
@@ -23,8 +24,10 @@ class ExperimentRunner:
         else:
             run_seeds = [scenario.seed + i for i in range(repeats)]
         runs = []
+        event_logs: list[list[dict[str, Any]]] = []
         for index, seed in enumerate(run_seeds):
             result = run_scenario(self.engine, scenario, seed=seed)
+            event_logs.append(result.pop("_events", []))
             runs.append({"run": index, **result})
 
         record = {
@@ -35,7 +38,7 @@ class ExperimentRunner:
             "runs": runs,
             "summary": self._summarise(runs),
         }
-        record["artifacts"] = self._export(record, scenario)
+        record["artifacts"] = self._export(record, scenario, event_logs)
         return record
 
     @staticmethod
@@ -58,16 +61,23 @@ class ExperimentRunner:
         return summary
 
     @staticmethod
-    def _export(record: dict[str, Any], scenario: Scenario) -> dict[str, str]:
+    def _export(record: dict[str, Any], scenario: Scenario,
+                event_logs: list[list[dict[str, Any]]]) -> dict[str, str]:
         base = Path(scenario.export.path) / record["experiment_id"]
         artifacts: dict[str, str] = {}
         formats = scenario.export.formats or ["json"]
+        rows = [{"experiment_id": record["experiment_id"],
+                 "scenario": run["scenario"], "run": run["run"],
+                 "seed": run["seed"], **run["metrics"]}
+                for run in record["runs"]]
         if "json" in formats:
             artifacts["json"] = write_json(base / "results.json", record)
         if "csv" in formats:
-            rows = [{"experiment_id": record["experiment_id"],
-                     "scenario": run["scenario"], "run": run["run"],
-                     "seed": run["seed"], **run["metrics"]}
-                    for run in record["runs"]]
             artifacts["csv"] = write_csv(base / "results.csv", rows)
+        if "parquet" in formats:
+            artifacts["parquet"] = write_parquet(base / "results.parquet", rows)
+        if "ndjson" in formats:
+            for run, events in zip(record["runs"], event_logs):
+                artifacts[f"ndjson-run{run['run']}"] = write_ndjson(
+                    base / f"events-run{run['run']}.ndjson", events)
         return artifacts
