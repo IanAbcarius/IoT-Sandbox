@@ -14,14 +14,15 @@ Run the server with `python -m secsandbox.mcp.server` (stdio). Every tool is a t
 | `sandbox_step` | Advance the simulated clock by `ticks`. | `sandbox_id`, `ticks`? |
 | `device_add` | Add `count` simulated devices of `type` to the sandbox. | `sandbox_id`, `type`, `count`?, `config`? |
 | `device_list` | List simulated devices. | `sandbox_id` |
+| `device_show` | Show one device: metadata, vulnerabilities, failure state. | `sandbox_id`, `device_id` |
 | `device_remove` | Remove a simulated device. | `sandbox_id`, `device_id` |
 | `device_fail` | Fail a device (modes: crash, silent, flaky). | `sandbox_id`, `device_id`, `mode`? |
-| `net_build` | Build the network topology (star|mesh|hierarchical|hybrid). | `sandbox_id`, `kind`, `nodes`?, `layout`? |
+| `net_build` | Build the network topology (star|mesh|hierarchical|hybrid). | `sandbox_id`, `kind`, `nodes`?, `layout`?, `link_defaults`? |
 | `net_show` | Show the current topology state. | `sandbox_id` |
 | `net_partition` | Cut all links between two node sets (network split). | `sandbox_id`, `set_a`, `set_b` |
 | `ai_attach` | Attach an AI module (detector, FL coordinator/learner, explainer). | `sandbox_id`, `name`, `kind`?, `role`?, `config`? |
 | `ai_detach` | Detach an AI module. | `sandbox_id`, `module_id` |
-| `ai_train` | Train an AI module (e.g. run federated rounds). | `sandbox_id`, `module_id`, `rounds`? |
+| `ai_train` | Train an AI module (e.g. run federated rounds). | `sandbox_id`, `module_id`, `rounds`?, `batch`? |
 | `ai_explain` | Get an XAI explanation (feature attributions) for a decision. | `sandbox_id`, `module_id`, `decision`? |
 | `attack_inject` | Schedule a simulated attack against sandbox-internal targets. Targets must be registered simulated devices declaring the vulnerability the attack exercises. | `sandbox_id`, `name`, `category`?, `targets`?, `params`?, `start_tick`?, `duration`? |
 | `attack_list` | List scheduled/active attacks. | `sandbox_id` |

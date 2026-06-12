@@ -68,7 +68,7 @@ def score_run(events: list[dict[str, Any]], labels: list[dict[str, Any]],
         f1 = 2 * precision * recall / (precision + recall)
 
     # -- false positive rate ---------------------------------------------------
-    total_windows = max(1, (duration_ticks // detector_window) * device_count)
+    total_windows = max(1, -(-duration_ticks // detector_window) * device_count)
     malicious_windows = {(t // detector_window, label["target"])
                          for label in labels for t in [label["tick"]]}
     benign_windows = max(1, total_windows - len(malicious_windows))

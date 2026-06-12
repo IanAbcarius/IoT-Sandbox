@@ -28,7 +28,8 @@ def server():
 def test_tool_catalogue_mirrors_cli(server):
     tools = {t.name for t in asyncio.run(server.list_tools())}
     expected = {"sandbox_up", "sandbox_down", "sandbox_status", "sandbox_step",
-                "device_add", "device_list", "device_remove", "device_fail",
+                "device_add", "device_list", "device_show", "device_remove",
+                "device_fail",
                 "net_build", "net_show", "net_partition",
                 "ai_attach", "ai_detach", "ai_train", "ai_explain",
                 "attack_inject", "attack_list", "attack_stop",

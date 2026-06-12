@@ -66,6 +66,11 @@ def create_server(engine: Engine | None = None) -> FastMCP:
         return eng.device_list(sandbox_id)
 
     @mcp.tool()
+    def device_show(sandbox_id: str, device_id: str) -> dict:
+        """Show one device: metadata, vulnerabilities, failure state."""
+        return eng.device_show(sandbox_id, device_id)
+
+    @mcp.tool()
     def device_remove(sandbox_id: str, device_id: str) -> dict:
         """Remove a simulated device."""
         return eng.device_remove(sandbox_id, device_id)
@@ -79,9 +84,11 @@ def create_server(engine: Engine | None = None) -> FastMCP:
 
     @mcp.tool()
     def net_build(sandbox_id: str, kind: str, nodes: int = 1,
-                  layout: Optional[dict] = None) -> dict:
+                  layout: Optional[dict] = None,
+                  link_defaults: Optional[dict] = None) -> dict:
         """Build the network topology (star|mesh|hierarchical|hybrid)."""
-        return eng.net_build(sandbox_id, kind=kind, nodes=nodes, layout=layout)
+        return eng.net_build(sandbox_id, kind=kind, nodes=nodes, layout=layout,
+                             link_defaults=link_defaults)
 
     @mcp.tool()
     def net_show(sandbox_id: str) -> dict:
@@ -110,9 +117,10 @@ def create_server(engine: Engine | None = None) -> FastMCP:
 
     @mcp.tool()
     def ai_train(sandbox_id: str, module_id: str,
-                 rounds: Optional[int] = None) -> dict:
+                 rounds: Optional[int] = None,
+                 batch: Optional[dict] = None) -> dict:
         """Train an AI module (e.g. run federated rounds)."""
-        return eng.ai_train(sandbox_id, module_id, rounds=rounds)
+        return eng.ai_train(sandbox_id, module_id, rounds=rounds, batch=batch)
 
     @mcp.tool()
     def ai_explain(sandbox_id: str, module_id: str,
