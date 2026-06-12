@@ -23,6 +23,8 @@ class NetworkManager:
         kernel.bus.subscribe("network-manager", "net.send", self._on_send)
         kernel.bus.subscribe("network-manager", "device.lifecycle",
                              self._on_lifecycle)
+        kernel.bus.subscribe("network-manager", "policy.decision",
+                             self._on_policy_decision)
 
     # -- topology management -----------------------------------------------
 
@@ -54,6 +56,13 @@ class NetworkManager:
             self.topology.set_quarantined(device_id, on)
         self.kernel.emit("net.quarantine", subject=device_id, active=on)
 
+    def set_tap(self, device_id: str, on: bool) -> None:
+        """Mark all links incident to a node as observed (eavesdropped)."""
+        if self.topology is None or device_id not in self.topology.graph:
+            return
+        for _, _, attrs in self.topology.graph.edges(device_id, data=True):
+            attrs["link"].observed = on
+
     def _attach(self, device_id: str) -> None:
         if self.topology is None or device_id in self.topology.graph:
             return
@@ -77,6 +86,13 @@ class NetworkManager:
                 self._known_devices.remove(device_id)
             if self.topology is not None:
                 self.topology.remove_node(device_id)
+
+    def _on_policy_decision(self, event: Event) -> None:
+        # The network layer enforces quarantine decisions.
+        if event.data.get("decision") == "quarantine":
+            subject = event.data.get("subject")
+            if subject:
+                self.quarantine(subject, on=True)
 
     # -- tick -----------------------------------------------------------------
 

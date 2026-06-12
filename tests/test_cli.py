@@ -82,14 +82,6 @@ def test_ai_workflow_via_cli_survives_persistence():
     assert "model_accuracy" in json.loads(result.output)["gauges"]
 
 
-def test_unimplemented_commands_are_stubbed():
-    invoke("up")
-    for args in (["attack", "inject"], ["scenario", "validate"], ["run"],
-                 ["policy", "load"]):
-        result = invoke(*args)
-        assert result.exit_code == 3, args
-
-
 def test_deterministic_cli_runs(tmp_path, monkeypatch):
     outputs = []
     for run_dir in ("a", "b"):

@@ -39,10 +39,16 @@ class GroundTruthLabel:
 
 
 class AttackPlugin(ABC):
-    """Base class for attack plugins."""
+    """Base class for attack plugins.
+
+    `requires_vuln` names the declared device vulnerability this attack
+    exercises; the injector only accepts targets that declare it. This
+    is how attack/defence pairs are wired without coupling code.
+    """
 
     name: str = "abstract"
     category: str = "abstract"
+    requires_vuln: str | None = None
 
     def __init__(self, attack_id: str, params: dict[str, Any] | None = None):
         self.attack_id = attack_id
@@ -69,6 +75,14 @@ class AttackPlugin(ABC):
 
     def deactivate(self, ctx) -> None:  # noqa: B027
         pass
+
+    def observe_types(self) -> list[str]:
+        """Event-type patterns this attack wants while active (e.g. a
+        replay attack capturing frames)."""
+        return []
+
+    def on_event(self, ctx, event) -> None:  # noqa: B027
+        """Receive events matching observe_types() while active."""
 
     def label(self, tick: int, target: str, **detail) -> None:
         self.labels.append(GroundTruthLabel(

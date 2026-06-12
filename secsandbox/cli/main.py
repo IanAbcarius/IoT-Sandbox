@@ -57,11 +57,6 @@ def resolve_sandbox(sandbox_id: Optional[str]) -> str:
     return default
 
 
-def not_yet_implemented() -> None:
-    typer.echo("not yet implemented", err=True)
-    raise typer.Exit(code=3)
-
-
 # -- sandbox lifecycle ---------------------------------------------------
 
 @app.command()
@@ -210,63 +205,99 @@ def ai_explain(module_id: str,
 
 
 @attack_app.command("inject")
-def attack_inject():
-    """Schedule an attack."""
-    not_yet_implemented()
+def attack_inject(name: str = typer.Argument(..., help="Registered attack name."),
+                  category: Optional[str] = typer.Option(None),
+                  targets: Optional[str] = typer.Option(None, help="JSON list of device ids/types."),
+                  params: Optional[str] = typer.Option(None, help="JSON params."),
+                  start_tick: int = typer.Option(0),
+                  duration: int = typer.Option(0, help="Ticks; 0 = until stopped."),
+                  sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
+    """Schedule an attack against simulated targets."""
+    emit(run_op("attack_inject", resolve_sandbox(sandbox_id), name=name,
+                category=category,
+                targets=json.loads(targets) if targets else None,
+                params=json.loads(params) if params else None,
+                start_tick=start_tick, duration=duration))
 
 
 @attack_app.command("list")
-def attack_list():
+def attack_list(sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """List attacks."""
-    not_yet_implemented()
+    emit(run_op("attack_list", resolve_sandbox(sandbox_id)))
 
 
 @attack_app.command("stop")
-def attack_stop():
+def attack_stop(attack_id: str,
+                sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Stop an attack."""
-    not_yet_implemented()
+    emit(run_op("attack_stop", resolve_sandbox(sandbox_id), attack_id))
+
+
+def _read_document(path: str) -> str:
+    from pathlib import Path
+    p = Path(path)
+    if not p.exists():
+        typer.echo(f"error: no such file: {path}", err=True)
+        raise typer.Exit(code=1)
+    return p.read_text()
 
 
 @scenario_app.command("validate")
-def scenario_validate():
+def scenario_validate(file: str = typer.Argument(..., help="Scenario YAML/JSON file.")):
     """Validate a scenario document."""
-    not_yet_implemented()
+    result = run_op("scenario_validate", _read_document(file))
+    emit(result)
+    if not result["valid"]:
+        raise typer.Exit(code=1)
 
 
 @scenario_app.command("load")
-def scenario_load():
+def scenario_load(file: str = typer.Argument(..., help="Scenario YAML/JSON file.")):
     """Load a scenario document."""
-    not_yet_implemented()
+    emit(run_op("scenario_load", _read_document(file)))
 
 
 @app.command("run")
-def run_cmd():
+def run_cmd(scenario_id: Optional[str] = typer.Option(None, help="A loaded scenario id."),
+            file: Optional[str] = typer.Option(None, help="Scenario file (loads then runs)."),
+            repeats: int = typer.Option(1),
+            seeds: Optional[str] = typer.Option(None, help="Comma-separated seeds.")):
     """Run an experiment from a loaded scenario."""
-    not_yet_implemented()
+    if scenario_id is None:
+        if file is None:
+            typer.echo("error: provide --scenario-id or --file", err=True)
+            raise typer.Exit(code=1)
+        scenario_id = run_op("scenario_load", _read_document(file))["scenario_id"]
+    seed_list = [int(s) for s in seeds.split(",")] if seeds else None
+    emit(run_op("experiment_run", scenario_id, repeats=repeats, seeds=seed_list))
 
 
 @experiment_app.command("show")
-def experiment_show():
+def experiment_show(experiment_id: str):
     """Show an experiment summary."""
-    not_yet_implemented()
+    emit(run_op("experiment_show", experiment_id))
 
 
 @results_app.command("export")
-def results_export():
+def results_export(experiment_id: str,
+                   format: str = typer.Option("json", help="json|csv")):
     """Export experiment results."""
-    not_yet_implemented()
+    emit(run_op("experiment_results", experiment_id, format=format))
 
 
 @policy_app.command("load")
-def policy_load():
+def policy_load(spec: str = typer.Argument(..., help="JSON policy spec or a file path."),
+                sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Load a policy spec."""
-    not_yet_implemented()
+    from pathlib import Path
+    text = Path(spec).read_text() if Path(spec).exists() else spec
+    emit(run_op("policy_load", resolve_sandbox(sandbox_id), json.loads(text)))
 
 
 @policy_app.command("audit")
-def policy_audit():
+def policy_audit(sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Show the policy audit log."""
-    not_yet_implemented()
+    emit(run_op("policy_audit", resolve_sandbox(sandbox_id)))
 
 
 @app.command()

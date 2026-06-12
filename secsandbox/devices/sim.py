@@ -20,6 +20,9 @@ class DeviceSimulator:
         self._states: dict[str, dict[str, Any]] = {}
         self._rngs: dict[str, Any] = {}
         self._counter = 0
+        # Optional device-boundary privacy filter installed by the
+        # policy layer: minimiser(device_id, data) -> data'.
+        self.minimiser = None
         kernel.bus.subscribe("device-simulator", "net.delivered", self._on_delivered)
         kernel.bus.subscribe("device-simulator", "net.attached", self._on_attached)
 
@@ -115,6 +118,8 @@ class DeviceSimulator:
             if device is not None and event_type.startswith("telemetry"):
                 data = {**data, "device_type": device.type_name,
                         "sensitivity": device.data_profile().tags()}
+                if self.minimiser is not None:
+                    data = self.minimiser(device_id, data)
             kernel.emit(event_type, source=device_id, **data)
 
         def send(dst: str, payload: dict[str, Any]) -> None:

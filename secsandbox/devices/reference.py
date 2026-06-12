@@ -143,4 +143,6 @@ class EdgeNode(DevicePlugin):
 
     def vulnerabilities(self) -> list[VulnSpec]:
         return [VulnSpec("unvalidated_model_updates",
-                         "accepts model updates without validation")]
+                         "accepts model updates without validation"),
+                VulnSpec("tamperable_training_data",
+                         "local training data can be corrupted")]

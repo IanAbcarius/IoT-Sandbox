@@ -1,0 +1,39 @@
+# A DoS attack against actuators on a star network, defended by an
+# autoencoder IDS under a strict Zero-Trust policy. The flood should be
+# detected and the targets quarantined; scoring compares ground truth
+# to detections.
+scenario:
+  name: dos-detection
+  seed: 1337
+  duration_ticks: 400
+  topology:
+    kind: star
+  devices:
+    - type: temp-sensor
+      count: 4
+      config: { interval: 1 }
+    - type: smart-actuator
+      count: 2
+  ai_modules:
+    - name: autoencoder-ids
+      kind: anomaly
+      config: { window: 5, warmup: 150, threshold_k: 4.0 }
+    - name: attribution-explainer
+      kind: xai
+      attaches_to: autoencoder-ids
+  policy:
+    zta: strict
+    consent: optional
+    minimisation: "off"
+  attacks:
+    - name: packet-flood
+      category: dos
+      start_tick: 250
+      duration: 60
+      targets: [smart-actuator]
+      params: { rate: 40 }
+  metrics: [detection_precision, detection_recall, detection_f1, mttd, mttr,
+            false_positive_rate]
+  export:
+    formats: [json, csv]
+    path: ./results

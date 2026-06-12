@@ -44,6 +44,18 @@ fedavg-coordinator = "secsandbox.ai.fl:FedAvgCoordinator"
 dp-learner = "secsandbox.ai.fl:DPLearner"
 attribution-explainer = "secsandbox.ai.explainers:AttributionExplainer"
 
+[project.entry-points."secsandbox.attacks"]
+packet-flood = "secsandbox.attacks.reference:PacketFlood"
+mitm-relay = "secsandbox.attacks.reference:MitmRelay"
+frame-replay = "secsandbox.attacks.reference:FrameReplay"
+model-poisoning = "secsandbox.attacks.reference:ModelPoisoning"
+label-flip = "secsandbox.attacks.reference:LabelFlip"
+evasion-input = "secsandbox.attacks.reference:EvasionInput"
+topology-scan = "secsandbox.attacks.reference:TopologyScan"
+
+[project.entry-points."secsandbox.policy"]
+default = "secsandbox.policy.reference:ReferencePolicyEngine"
+
 [tool.setuptools.packages.find]
 include = ["secsandbox*"]
 

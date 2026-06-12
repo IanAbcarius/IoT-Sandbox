@@ -1,0 +1,40 @@
+# Federated learning across edge nodes with differential privacy on the
+# learners, attacked mid-run by model poisoning. Tracks model accuracy,
+# loss, and privacy budget spent.
+scenario:
+  name: fl-under-poisoning
+  seed: 1337
+  duration_ticks: 600
+  topology:
+    kind: hierarchical
+    layout: { gateways: 3, edges: 6 }
+  devices:
+    - type: edge-node
+      count: 5
+    - type: health-wearable
+      count: 10
+  ai_modules:
+    - name: fedavg-coordinator
+      kind: fl
+      role: coordinator
+      config: { train_every: 25 }
+    - name: dp-learner
+      kind: fl
+      role: learner
+      bind: edge-node
+      config: { dp_epsilon: 3.0 }
+  policy:
+    zta: moderate
+    consent: required
+    minimisation: aggressive
+  attacks:
+    - name: model-poisoning
+      category: data_poisoning
+      start_tick: 300
+      targets: [edge-node]
+      params: { malicious_fraction: 0.4, boost: 5.0 }
+  metrics: [model_accuracy, model_loss, privacy_epsilon_spent,
+            ground_truth_labels]
+  export:
+    formats: [json, csv]
+    path: ./results

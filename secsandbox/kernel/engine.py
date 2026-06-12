@@ -13,12 +13,14 @@ from typing import Any
 from dataclasses import asdict
 
 from secsandbox.ai.host import AIHost
+from secsandbox.attacks.injector import AttackInjector
 from secsandbox.devices.sim import DeviceSimulator
 from secsandbox.devices.traffic import TrafficGenerator
 from secsandbox.kernel.kernel import Kernel
 from secsandbox.kernel.registry import PluginRegistry
 from secsandbox.network.manager import NetworkManager
 from secsandbox.observe.metrics import MetricsRegistry
+from secsandbox.policy.host import PolicyHost
 
 # Tick-participant priorities (lower runs first within a tick), matching
 # the tick model in ARCHITECTURE §2.
@@ -45,8 +47,11 @@ class Sandbox:
         self.traffic = TrafficGenerator(self.kernel)
         self.network = NetworkManager(self.kernel)
         self.ai = AIHost(self.kernel, self.metrics)
+        self.attacks = AttackInjector(self.kernel, self.network, self.devices)
+        self.policy = PolicyHost(self.kernel)
         self.kernel.add_participant(self.devices, priority=PRIO_DEVICES)
         self.kernel.add_participant(self.traffic, priority=PRIO_TRAFFIC)
+        self.kernel.add_participant(self.attacks, priority=PRIO_ATTACKS)
         self.kernel.add_participant(self.network, priority=PRIO_NETWORK)
         self.kernel.start()
 
@@ -68,7 +73,11 @@ class Engine:
     def __init__(self, registry: PluginRegistry | None = None):
         self.registry = registry if registry is not None else PluginRegistry()
         self.sandboxes: dict[str, Sandbox] = {}
+        self.scenarios: dict[str, Any] = {}
+        self.experiments: dict[str, dict[str, Any]] = {}
         self._counter = 0
+        self._scenario_counter = 0
+        self._experiment_counter = 0
 
     # -- helpers -----------------------------------------------------------
 
@@ -222,6 +231,104 @@ class Engine:
         except (KeyError, NotImplementedError) as exc:
             raise EngineError(str(exc)) from None
         return asdict(explanation)
+
+    # -- attacks ----------------------------------------------------------------
+
+    def attack_inject(self, sandbox_id: str, name: str,
+                      category: str | None = None,
+                      targets: list[str] | None = None,
+                      params: dict[str, Any] | None = None,
+                      start_tick: int = 0, duration: int = 0) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        try:
+            attack_id = sandbox.attacks.inject(
+                name, targets=targets, params=params,
+                start_tick=start_tick, duration=duration, category=category)
+        except KeyError as exc:
+            raise EngineError(str(exc)) from None
+        return {"attack_id": attack_id}
+
+    def attack_list(self, sandbox_id: str) -> list[dict[str, Any]]:
+        return self._sandbox(sandbox_id).attacks.list_attacks()
+
+    def attack_stop(self, sandbox_id: str, attack_id: str) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if attack_id not in sandbox.attacks.attacks:
+            raise EngineError(f"unknown attack: {attack_id}")
+        sandbox.attacks.stop(attack_id)
+        return {"status": "stopped"}
+
+    def attack_ground_truth(self, sandbox_id: str) -> list[dict[str, Any]]:
+        return self._sandbox(sandbox_id).attacks.ground_truth()
+
+    # -- policy ----------------------------------------------------------------
+
+    def policy_load(self, sandbox_id: str,
+                    spec: dict[str, Any]) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        try:
+            sandbox.policy.load(spec)
+        except KeyError as exc:
+            raise EngineError(str(exc)) from None
+        sandbox.devices.minimiser = sandbox.policy.minimise_telemetry
+        return {"status": "loaded"}
+
+    def policy_audit(self, sandbox_id: str) -> list[dict[str, Any]]:
+        return self._sandbox(sandbox_id).policy.audit()
+
+    # -- scenarios & experiments --------------------------------------------------
+
+    def scenario_validate(self, document: dict[str, Any] | str) -> dict[str, Any]:
+        from secsandbox.scenario.model import validate_scenario
+        return validate_scenario(document, registry=self.registry)
+
+    def scenario_load(self, document: dict[str, Any] | str) -> dict[str, Any]:
+        from secsandbox.scenario.model import parse_scenario, validate_scenario
+        result = validate_scenario(document, registry=self.registry)
+        if not result["valid"]:
+            raise EngineError("invalid scenario: " + "; ".join(result["errors"]))
+        scenario = parse_scenario(document)
+        self._scenario_counter += 1
+        scenario_id = f"scn-{self._scenario_counter:04d}"
+        self.scenarios[scenario_id] = scenario
+        return {"scenario_id": scenario_id}
+
+    def experiment_run(self, scenario_id: str, repeats: int = 1,
+                       seeds: list[int] | None = None) -> dict[str, Any]:
+        from secsandbox.experiment.runner import ExperimentRunner
+        if scenario_id not in self.scenarios:
+            raise EngineError(f"unknown scenario: {scenario_id}")
+        scenario = self.scenarios[scenario_id]
+        self._experiment_counter += 1
+        experiment_id = f"exp-{self._experiment_counter:04d}"
+        record = ExperimentRunner(self).run(experiment_id, scenario,
+                                            repeats=repeats, seeds=seeds)
+        self.experiments[experiment_id] = record
+        return {"experiment_id": experiment_id}
+
+    def experiment_show(self, experiment_id: str) -> dict[str, Any]:
+        if experiment_id not in self.experiments:
+            raise EngineError(f"unknown experiment: {experiment_id}")
+        record = self.experiments[experiment_id]
+        return {k: record[k] for k in
+                ("experiment_id", "scenario", "seeds", "repeats", "summary",
+                 "artifacts")}
+
+    def experiment_results(self, experiment_id: str,
+                           format: str = "json") -> dict[str, Any]:
+        if experiment_id not in self.experiments:
+            raise EngineError(f"unknown experiment: {experiment_id}")
+        record = self.experiments[experiment_id]
+        if format == "json":
+            return record
+        if format == "csv":
+            path = record["artifacts"].get("csv")
+            if path is None:
+                raise EngineError("experiment was not exported as CSV")
+            from pathlib import Path
+            return {"format": "csv", "path": path,
+                    "content": Path(path).read_text()}
+        raise EngineError(f"unknown results format: {format}")
 
     # -- observability ----------------------------------------------------------
 
