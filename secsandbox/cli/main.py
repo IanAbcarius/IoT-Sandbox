@@ -174,27 +174,39 @@ def net_partition(set_a: str = typer.Argument(..., help="JSON list of node ids."
 
 
 @ai_app.command("attach")
-def ai_attach():
+def ai_attach(name: str = typer.Argument(..., help="Registered AI module name."),
+              kind: Optional[str] = typer.Option(None),
+              role: Optional[str] = typer.Option(None),
+              config: Optional[str] = typer.Option(None, help="JSON config."),
+              sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Attach an AI module."""
-    not_yet_implemented()
+    emit(run_op("ai_attach", resolve_sandbox(sandbox_id), name=name, kind=kind,
+                role=role, config=json.loads(config) if config else None))
 
 
 @ai_app.command("detach")
-def ai_detach():
+def ai_detach(module_id: str,
+              sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Detach an AI module."""
-    not_yet_implemented()
+    emit(run_op("ai_detach", resolve_sandbox(sandbox_id), module_id))
 
 
 @ai_app.command("train")
-def ai_train():
+def ai_train(module_id: str,
+             rounds: Optional[int] = typer.Option(None),
+             sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Train an AI module."""
-    not_yet_implemented()
+    emit(run_op("ai_train", resolve_sandbox(sandbox_id), module_id,
+                rounds=rounds))
 
 
 @ai_app.command("explain")
-def ai_explain():
+def ai_explain(module_id: str,
+               decision: str = typer.Argument("latest"),
+               sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Explain a decision."""
-    not_yet_implemented()
+    emit(run_op("ai_explain", resolve_sandbox(sandbox_id), module_id,
+                decision=decision))
 
 
 @attack_app.command("inject")
@@ -258,9 +270,9 @@ def policy_audit():
 
 
 @app.command()
-def metrics():
+def metrics(sandbox_id: Optional[str] = typer.Argument(None)):
     """Show metric snapshot."""
-    not_yet_implemented()
+    emit(run_op("metrics_get", resolve_sandbox(sandbox_id)))
 
 
 if __name__ == "__main__":

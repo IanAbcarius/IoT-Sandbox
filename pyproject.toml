@@ -37,6 +37,13 @@ edge-node = "secsandbox.devices.reference:EdgeNode"
 [project.entry-points."secsandbox.topologies"]
 default = "secsandbox.network.topologies:SimNetwork"
 
+[project.entry-points."secsandbox.ai"]
+autoencoder-ids = "secsandbox.ai.detectors:AutoencoderIDS"
+iforest-baseline = "secsandbox.ai.detectors:IForestBaseline"
+fedavg-coordinator = "secsandbox.ai.fl:FedAvgCoordinator"
+dp-learner = "secsandbox.ai.fl:DPLearner"
+attribution-explainer = "secsandbox.ai.explainers:AttributionExplainer"
+
 [tool.setuptools.packages.find]
 include = ["secsandbox*"]
 

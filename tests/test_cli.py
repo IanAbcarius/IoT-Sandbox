@@ -66,10 +66,25 @@ def test_device_add_and_logs():
     assert len(json.loads(result.output)) == 2
 
 
+def test_ai_workflow_via_cli_survives_persistence():
+    """AI modules (numpy/sklearn state) must survive the CLI's pickle
+    round-trip between invocations."""
+    invoke("up", "--seed", "3")
+    invoke("device", "add", "temp-sensor", "--count", "2")
+    coord = json.loads(invoke("ai", "attach", "fedavg-coordinator").output)["module_id"]
+    invoke("ai", "attach", "dp-learner", "--config",
+           '{"device": "temp-sensor-1", "dp_epsilon": 3.0}')
+    result = invoke("ai", "train", coord, "--rounds", "2")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["rounds"] == 2
+
+    result = invoke("metrics")
+    assert "model_accuracy" in json.loads(result.output)["gauges"]
+
+
 def test_unimplemented_commands_are_stubbed():
     invoke("up")
-    for args in (["ai", "attach"], ["attack", "inject"],
-                 ["scenario", "validate"], ["run"], ["metrics"],
+    for args in (["attack", "inject"], ["scenario", "validate"], ["run"],
                  ["policy", "load"]):
         result = invoke(*args)
         assert result.exit_code == 3, args

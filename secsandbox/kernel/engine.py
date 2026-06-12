@@ -10,11 +10,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from dataclasses import asdict
+
+from secsandbox.ai.host import AIHost
 from secsandbox.devices.sim import DeviceSimulator
 from secsandbox.devices.traffic import TrafficGenerator
 from secsandbox.kernel.kernel import Kernel
 from secsandbox.kernel.registry import PluginRegistry
 from secsandbox.network.manager import NetworkManager
+from secsandbox.observe.metrics import MetricsRegistry
 
 # Tick-participant priorities (lower runs first within a tick), matching
 # the tick model in ARCHITECTURE §2.
@@ -36,9 +40,11 @@ class Sandbox:
         self.sandbox_id = sandbox_id
         self.kernel = Kernel(seed=seed, name=name, record=True,
                              registry=registry)
+        self.metrics = MetricsRegistry()
         self.devices = DeviceSimulator(self.kernel)
         self.traffic = TrafficGenerator(self.kernel)
         self.network = NetworkManager(self.kernel)
+        self.ai = AIHost(self.kernel, self.metrics)
         self.kernel.add_participant(self.devices, priority=PRIO_DEVICES)
         self.kernel.add_participant(self.traffic, priority=PRIO_TRAFFIC)
         self.kernel.add_participant(self.network, priority=PRIO_NETWORK)
@@ -170,6 +176,57 @@ class Engine:
                       set_b: list[str]) -> dict[str, Any]:
         self._sandbox(sandbox_id).network.partition(set_a, set_b)
         return {"status": "partitioned"}
+
+    # -- AI modules -----------------------------------------------------------
+
+    def ai_attach(self, sandbox_id: str, name: str, kind: str | None = None,
+                  role: str | None = None,
+                  config: dict[str, Any] | None = None) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        try:
+            module_id = sandbox.ai.attach(name, kind=kind, role=role,
+                                          config=config)
+        except KeyError as exc:
+            raise EngineError(str(exc)) from None
+        return {"module_id": module_id}
+
+    def ai_detach(self, sandbox_id: str, module_id: str) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if module_id not in sandbox.ai.modules:
+            raise EngineError(f"unknown AI module: {module_id}")
+        sandbox.ai.detach(module_id)
+        return {"status": "detached"}
+
+    def ai_train(self, sandbox_id: str, module_id: str,
+                 rounds: int | None = None,
+                 batch: dict[str, Any] | None = None) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if module_id not in sandbox.ai.modules:
+            raise EngineError(f"unknown AI module: {module_id}")
+        merged = dict(batch or {})
+        if rounds is not None:
+            merged["rounds"] = rounds
+        try:
+            result = sandbox.ai.train(module_id, merged)
+        except NotImplementedError as exc:
+            raise EngineError(str(exc)) from None
+        return asdict(result)
+
+    def ai_explain(self, sandbox_id: str, module_id: str,
+                   decision: str = "latest") -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if module_id not in sandbox.ai.modules:
+            raise EngineError(f"unknown AI module: {module_id}")
+        try:
+            explanation = sandbox.ai.explain(module_id, decision)
+        except (KeyError, NotImplementedError) as exc:
+            raise EngineError(str(exc)) from None
+        return asdict(explanation)
+
+    # -- observability ----------------------------------------------------------
+
+    def metrics_get(self, sandbox_id: str) -> dict[str, Any]:
+        return self._sandbox(sandbox_id).metrics.snapshot()
 
     # -- events -------------------------------------------------------------
 
