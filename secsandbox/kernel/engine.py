@@ -1,0 +1,144 @@
+"""The single Engine API.
+
+The CLI, the REST API, and the MCP server are all thin adapters over
+this class, so behaviour is identical regardless of how the sandbox is
+driven. The engine manages named sandbox runs; each run wraps a kernel
+plus the subsystems wired onto its event bus.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from secsandbox.devices.sim import DeviceSimulator
+from secsandbox.kernel.kernel import Kernel
+from secsandbox.kernel.registry import PluginRegistry
+
+# Tick-participant priorities (lower runs first within a tick), matching
+# the tick model in ARCHITECTURE §2.
+PRIO_DEVICES = 10
+PRIO_TRAFFIC = 20
+PRIO_ATTACKS = 30
+PRIO_NETWORK = 40
+
+
+class EngineError(Exception):
+    """A user-facing engine error (unknown id, bad request, ...)."""
+
+
+class Sandbox:
+    """One sandbox run: a kernel plus the subsystems attached to it."""
+
+    def __init__(self, sandbox_id: str, name: str, seed: int,
+                 registry: PluginRegistry | None = None):
+        self.sandbox_id = sandbox_id
+        self.kernel = Kernel(seed=seed, name=name, record=True,
+                             registry=registry)
+        self.devices = DeviceSimulator(self.kernel)
+        self.kernel.add_participant(self.devices, priority=PRIO_DEVICES)
+        self.kernel.start()
+
+    def status(self) -> dict[str, Any]:
+        return {
+            "sandbox_id": self.sandbox_id,
+            "name": self.kernel.name,
+            "seed": self.kernel.seed,
+            "tick": self.kernel.tick,
+            "state": self.kernel.state,
+            "devices": len(self.devices.devices),
+            "events_recorded": len(self.kernel.bus.recorded),
+        }
+
+
+class Engine:
+    def __init__(self, registry: PluginRegistry | None = None):
+        self.registry = registry if registry is not None else PluginRegistry()
+        self.sandboxes: dict[str, Sandbox] = {}
+        self._counter = 0
+
+    # -- helpers -----------------------------------------------------------
+
+    def _sandbox(self, sandbox_id: str) -> Sandbox:
+        try:
+            return self.sandboxes[sandbox_id]
+        except KeyError:
+            raise EngineError(f"unknown sandbox: {sandbox_id}") from None
+
+    def default_sandbox_id(self) -> str | None:
+        """The sole/most recent sandbox id, for CLI convenience."""
+        return next(reversed(self.sandboxes), None)
+
+    # -- sandbox lifecycle ----------------------------------------------------
+
+    def sandbox_up(self, name: str | None = None,
+                   seed: int | None = None) -> dict[str, Any]:
+        self._counter += 1
+        sandbox_id = f"sb-{self._counter:04d}"
+        sandbox = Sandbox(sandbox_id, name or sandbox_id,
+                          seed if seed is not None else 0,
+                          registry=self.registry)
+        self.sandboxes[sandbox_id] = sandbox
+        return {"sandbox_id": sandbox_id}
+
+    def sandbox_down(self, sandbox_id: str) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        sandbox.kernel.stop()
+        del self.sandboxes[sandbox_id]
+        return {"status": "down"}
+
+    def sandbox_status(self, sandbox_id: str) -> dict[str, Any]:
+        return self._sandbox(sandbox_id).status()
+
+    def sandbox_step(self, sandbox_id: str, ticks: int = 1) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        new_tick = sandbox.kernel.step(ticks)
+        return {"tick": new_tick}
+
+    # -- devices ---------------------------------------------------------------
+
+    def device_add(self, sandbox_id: str, type: str, count: int = 1,
+                   config: dict[str, Any] | None = None) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        try:
+            ids = sandbox.devices.add_device(type, count, config)
+        except KeyError as exc:
+            raise EngineError(str(exc)) from None
+        return {"device_ids": ids}
+
+    def device_list(self, sandbox_id: str) -> list[dict[str, Any]]:
+        return self._sandbox(sandbox_id).devices.list_devices()
+
+    def device_show(self, sandbox_id: str, device_id: str) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if device_id not in sandbox.devices.devices:
+            raise EngineError(f"unknown device: {device_id}")
+        return sandbox.devices.describe(device_id)
+
+    def device_remove(self, sandbox_id: str, device_id: str) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if device_id not in sandbox.devices.devices:
+            raise EngineError(f"unknown device: {device_id}")
+        sandbox.devices.remove_device(device_id)
+        return {"status": "removed"}
+
+    def device_fail(self, sandbox_id: str, device_id: str,
+                    mode: str = "crash") -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if device_id not in sandbox.devices.devices:
+            raise EngineError(f"unknown device: {device_id}")
+        sandbox.devices.fail_device(device_id, mode)
+        return {"status": "failed", "mode": mode}
+
+    # -- events -------------------------------------------------------------
+
+    def events(self, sandbox_id: str, type: str | None = None,
+               since: int = 0) -> list[dict[str, Any]]:
+        sandbox = self._sandbox(sandbox_id)
+        out = []
+        for ev in sandbox.kernel.bus.recorded:
+            if ev.tick < since:
+                continue
+            if type and not ev.type.startswith(type):
+                continue
+            out.append(ev.to_dict())
+        return out
