@@ -141,24 +141,36 @@ def device_fail(device_id: str,
     emit(run_op("device_fail", resolve_sandbox(sandbox_id), device_id, mode=mode))
 
 
-# -- stubs (implemented in later phases) -----------------------------------
+# -- network ---------------------------------------------------------------
 
 @net_app.command("build")
-def net_build():
+def net_build(kind: str = typer.Argument(..., help="star|mesh|hierarchical|hybrid"),
+              nodes: int = typer.Option(1, help="Infrastructure node count."),
+              layout: Optional[str] = typer.Option(None, help="JSON layout, e.g. '{\"gateways\": 5, \"edges\": 10}'."),
+              link_defaults: Optional[str] = typer.Option(None, help="JSON link defaults."),
+              sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Build the network topology."""
-    not_yet_implemented()
+    emit(run_op("net_build", resolve_sandbox(sandbox_id), kind=kind, nodes=nodes,
+                layout=json.loads(layout) if layout else None,
+                link_defaults=json.loads(link_defaults) if link_defaults else None))
 
 
 @net_app.command("show")
-def net_show():
+def net_show(sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Show topology state."""
-    not_yet_implemented()
+    emit(run_op("net_show", resolve_sandbox(sandbox_id)))
 
 
 @net_app.command("partition")
-def net_partition():
+def net_partition(set_a: str = typer.Argument(..., help="JSON list of node ids."),
+                  set_b: str = typer.Argument(..., help="JSON list of node ids."),
+                  sandbox_id: Optional[str] = typer.Option(None, "--sandbox-id")):
     """Partition the network."""
-    not_yet_implemented()
+    emit(run_op("net_partition", resolve_sandbox(sandbox_id),
+                set_a=json.loads(set_a), set_b=json.loads(set_b)))
+
+
+# -- stubs (implemented in later phases) -----------------------------------
 
 
 @ai_app.command("attach")

@@ -21,6 +21,7 @@ class DeviceSimulator:
         self._rngs: dict[str, Any] = {}
         self._counter = 0
         kernel.bus.subscribe("device-simulator", "net.delivered", self._on_delivered)
+        kernel.bus.subscribe("device-simulator", "net.attached", self._on_attached)
 
     # -- management -------------------------------------------------------
 
@@ -54,11 +55,25 @@ class DeviceSimulator:
                          action="leave", type=device.type_name)
         self.kernel.bus.dispatch()
 
+    # Fault modes: "crash" = no activity at all; "silent" = no emissions
+    # but still receives; "flaky" = randomly skips ~half its ticks.
+    FAIL_MODES = ("crash", "silent", "flaky")
+
     def fail_device(self, device_id: str, mode: str = "crash") -> None:
+        if mode not in self.FAIL_MODES:
+            raise KeyError(f"unknown fail mode: {mode} (known: {self.FAIL_MODES})")
         device = self.devices[device_id]
         self._states[device_id]["failed"] = mode
         self.kernel.emit("device.lifecycle", source=device_id,
                          action="fail", mode=mode, type=device.type_name)
+        self.kernel.bus.dispatch()
+
+    def update_device(self, device_id: str, config: dict[str, Any]) -> None:
+        device = self.devices[device_id]
+        device.config.update(config)
+        self.kernel.emit("device.lifecycle", source=device_id,
+                         action="update", type=device.type_name,
+                         config=config)
         self.kernel.bus.dispatch()
 
     def recover_device(self, device_id: str) -> None:
@@ -83,7 +98,10 @@ class DeviceSimulator:
 
     def on_tick(self, kernel: Kernel) -> None:
         for device_id, device in list(self.devices.items()):
-            if self._states[device_id].get("failed"):
+            failed = self._states[device_id].get("failed")
+            if failed in ("crash", "silent"):
+                continue
+            if failed == "flaky" and self._rngs[device_id].random() < 0.5:
                 continue
             device.on_tick(self._ctx(device_id))
 
@@ -115,6 +133,11 @@ class DeviceSimulator:
     def _on_delivered(self, event: Event) -> None:
         dst = event.data.get("dst")
         device = self.devices.get(dst)
-        if device is None or self._states[dst].get("failed"):
+        if device is None or self._states[dst].get("failed") == "crash":
             return
         device.on_receive(self._ctx(dst), event.data.get("payload", {}))
+
+    def _on_attached(self, event: Event) -> None:
+        device_id = event.data.get("device")
+        if device_id in self._states:
+            self._states[device_id]["uplink"] = event.data.get("uplink")

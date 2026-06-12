@@ -11,8 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from secsandbox.devices.sim import DeviceSimulator
+from secsandbox.devices.traffic import TrafficGenerator
 from secsandbox.kernel.kernel import Kernel
 from secsandbox.kernel.registry import PluginRegistry
+from secsandbox.network.manager import NetworkManager
 
 # Tick-participant priorities (lower runs first within a tick), matching
 # the tick model in ARCHITECTURE §2.
@@ -35,7 +37,11 @@ class Sandbox:
         self.kernel = Kernel(seed=seed, name=name, record=True,
                              registry=registry)
         self.devices = DeviceSimulator(self.kernel)
+        self.traffic = TrafficGenerator(self.kernel)
+        self.network = NetworkManager(self.kernel)
         self.kernel.add_participant(self.devices, priority=PRIO_DEVICES)
+        self.kernel.add_participant(self.traffic, priority=PRIO_TRAFFIC)
+        self.kernel.add_participant(self.network, priority=PRIO_NETWORK)
         self.kernel.start()
 
     def status(self) -> dict[str, Any]:
@@ -46,6 +52,8 @@ class Sandbox:
             "tick": self.kernel.tick,
             "state": self.kernel.state,
             "devices": len(self.devices.devices),
+            "topology": (self.network.topology.spec.get("kind")
+                         if self.network.topology else None),
             "events_recorded": len(self.kernel.bus.recorded),
         }
 
@@ -126,8 +134,42 @@ class Engine:
         sandbox = self._sandbox(sandbox_id)
         if device_id not in sandbox.devices.devices:
             raise EngineError(f"unknown device: {device_id}")
-        sandbox.devices.fail_device(device_id, mode)
+        try:
+            sandbox.devices.fail_device(device_id, mode)
+        except KeyError as exc:
+            raise EngineError(str(exc)) from None
         return {"status": "failed", "mode": mode}
+
+    def device_update(self, sandbox_id: str, device_id: str,
+                      config: dict[str, Any]) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        if device_id not in sandbox.devices.devices:
+            raise EngineError(f"unknown device: {device_id}")
+        sandbox.devices.update_device(device_id, config)
+        return {"status": "updated"}
+
+    # -- network -----------------------------------------------------------
+
+    def net_build(self, sandbox_id: str, kind: str, nodes: int = 1,
+                  layout: dict[str, Any] | None = None,
+                  link_defaults: dict[str, Any] | None = None) -> dict[str, Any]:
+        sandbox = self._sandbox(sandbox_id)
+        spec: dict[str, Any] = {"kind": kind, "nodes": nodes,
+                                "layout": layout or {}}
+        if link_defaults:
+            spec["link_defaults"] = link_defaults
+        try:
+            return sandbox.network.build(spec)
+        except (ValueError, KeyError) as exc:
+            raise EngineError(str(exc)) from None
+
+    def net_show(self, sandbox_id: str) -> dict[str, Any]:
+        return self._sandbox(sandbox_id).network.snapshot()
+
+    def net_partition(self, sandbox_id: str, set_a: list[str],
+                      set_b: list[str]) -> dict[str, Any]:
+        self._sandbox(sandbox_id).network.partition(set_a, set_b)
+        return {"status": "partitioned"}
 
     # -- events -------------------------------------------------------------
 

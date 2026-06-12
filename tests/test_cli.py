@@ -68,7 +68,7 @@ def test_device_add_and_logs():
 
 def test_unimplemented_commands_are_stubbed():
     invoke("up")
-    for args in (["net", "build"], ["ai", "attach"], ["attack", "inject"],
+    for args in (["ai", "attach"], ["attack", "inject"],
                  ["scenario", "validate"], ["run"], ["metrics"],
                  ["policy", "load"]):
         result = invoke(*args)

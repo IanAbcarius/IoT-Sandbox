@@ -28,6 +28,14 @@ sandbox = "secsandbox.cli.main:app"
 
 [project.entry-points."secsandbox.devices"]
 null = "secsandbox.devices.null:NullDevice"
+temp-sensor = "secsandbox.devices.reference:TempSensor"
+health-wearable = "secsandbox.devices.reference:HealthWearable"
+smart-actuator = "secsandbox.devices.reference:SmartActuator"
+gateway = "secsandbox.devices.reference:Gateway"
+edge-node = "secsandbox.devices.reference:EdgeNode"
+
+[project.entry-points."secsandbox.topologies"]
+default = "secsandbox.network.topologies:SimNetwork"
 
 [tool.setuptools.packages.find]
 include = ["secsandbox*"]
